@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ["*"]
   pull_request: {}
 
 permissions: {}
@@ -65,16 +66,24 @@ jobs:
         with:
           # Keep in sync with tox/docs, hatch.toml and .readthedocs.yaml.
           python-version-file: .python-version-default
-          cache: pip
 
       - name: Install hatch
         run: python -Im pip install hatch
+
+      - name: Build changelog
+        # On push tags, just check changelog, docs will build the changelog also
+        if: startsWith(github.ref, 'refs/tags/')
+        run: hatch run changelog:run --yes
+      - name: Build changelog
+        # On PRs and push main, the version needs to be set to main to avoid broken link
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        run: hatch run changelog:run --version main --yes
+
       - name: Build and check docs
         run: hatch run docs:run
+
       - name: Run doctests
         run: hatch run docs:doctest
-      - name: Check changelog
-        run: hatch run changelog:run
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -92,7 +101,6 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version-file: .python-version-default
-          cache: pip
 
       - name: Install in dev mode & import
         run: |
